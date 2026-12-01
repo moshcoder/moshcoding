@@ -7,7 +7,7 @@ import LinkIcon, { kindFromUrl } from "./LinkIcon";
 import CrawlProofAd from "./CrawlProofAd";
 import CodeCopy from "./CodeCopy";
 import VideoPlayer from "./VideoPlayer";
-import { renderMarkdown } from "@/lib/markdown";
+import { blockAnchor, renderMarkdown } from "@/lib/markdown";
 
 /**
  * The crawlproof.com project for the whole Moshpit network. Every parked page
@@ -76,7 +76,7 @@ export default function Tenant({ cfg }: { cfg: TenantConfig }) {
         {cfg.blocks.length > 0 && (
           <div className="t-blocks">
             {cfg.blocks.map((b) => (
-              <div key={b.id} className="t-block" dangerouslySetInnerHTML={{ __html: renderMarkdown(b.content) }} />
+              <div key={b.id} id={blockAnchor(b.id)} className="t-block" dangerouslySetInnerHTML={{ __html: renderMarkdown(b.content) }} />
             ))}
             <CodeCopy />
           </div>

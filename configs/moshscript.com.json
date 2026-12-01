@@ -35,10 +35,88 @@
       "content": "## What it is\n\nmoshscript is JavaScript plus moshcode's command vocabulary. Run a script with `moshscript file.mosh` or `moshcode run file.mosh`.\n\n- `$(cmd)` is shell-style command substitution that runs the command **on the c0mpute network**: a c0mpute node runs it in a fresh locked-down container and the stdout comes back.\n- `ai(\"prompt\")` asks the c0mpute network's own models."
     },
     {
+      "id": "book",
+      "type": "markdown",
+      "enabled": true,
+      "content": "## Get the free book\n\n**moshscript: the definitive guide.** Install, the language, `$(cmd)` on the network, `ai()`, pricing, security, agent herds and a cookbook of real scripts. Free by email as PDF, EPUB, HTML, Markdown and plain text.\n\n[Get the book](https://moshscript.com/book) · [Read a sample chapter](https://moshscript.com/book/sample) · [Jump to the examples](#examples)"
+    },
+    {
       "id": "example",
       "type": "markdown",
       "enabled": true,
       "content": "## Example\n\n```js\n#!/usr/bin/env moshscript\nconst where = $(uname -sm)                        // runs on a c0mpute node\nconst sum = $`printf %s ${argv[0]} | sha256sum`   // values are shell-quoted, never commands\n$(ls /nope); console.log($.last.code, $.last.cost_usd)\nconst [a, b] = await Promise.all([net.exec(\"nproc\"), net.exec(\"python3 -V\", { image: \"python\" })])\nconsole.log(await ai(`one line about ${where}`))\n```"
+    },
+    {
+      "id": "examples",
+      "type": "markdown",
+      "enabled": true,
+      "content": "## Examples\n\nEleven short scripts, each run for real with `moshscript file.mosh` (moshcode 0.130.0). The output under each one is what it printed, with the start and end banner lines trimmed. Outputs captured on a house account, which is not charged; your runs show the real price, $0.001 a run plus $0.0001 a second."
+    },
+    {
+      "id": "ex-network",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### $(cmd) runs on the c0mpute network\n\nShell-style command substitution, except a c0mpute node runs the command in a fresh container and the stdout comes back.\n\n```js\n#!/usr/bin/env moshscript\nconst os = $(. /etc/os-release && echo $PRETTY_NAME)\nconst arch = $(uname -m)\nsay(`a c0mpute node ran this in ${os} on ${arch}`)\n```\n\n`moshscript network.mosh`\n\n```text\n⚡ $(. /etc/os-release && echo $PRETTY_NAME) → c0mpute network @AmaKBdpB · 0.9s · $0\n  ⚡ $(uname -m) → c0mpute network @AmaKBdpB · 1.3s · $0\n  💬 a c0mpute node ran this in Alpine Linux v3.20 on x86_64\n```\n\n[Read more in the book](https://moshscript.com/book#ch-network)"
+    },
+    {
+      "id": "ex-fanout",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### Fan out over many inputs\n\nnet.exec returns a promise, so Promise.all runs one container per input at the same time.\n\n```js\n#!/usr/bin/env moshscript\nconst words = [\"moshscript\", \"c0mpute\", \"herd\", \"pit\"]\nconst runs = await Promise.all(words.map((w) => net.exec(`printf %s ${net.quote(w)} | sha256sum | cut -c1-16`)))\nruns.forEach((r, i) => say(`${words[i]} ${r.stdout.trim()}`))\n```\n\n`moshscript fanout.mosh`\n\n```text\n⚡ $(printf %s moshscript | sha256sum | cut -c1-16) → c0mpute network @AmaKBdpB · 1.9s · $0\n  ⚡ $(printf %s c0mpute | sha256sum | cut -c1-16) → c0mpute network @AmaKBdpB · 2.2s · $0\n  ⚡ $(printf %s herd | sha256sum | cut -c1-16) → c0mpute network @AmaKBdpB · 1.1s · $0\n  ⚡ $(printf %s pit | sha256sum | cut -c1-16) → c0mpute network @AmaKBdpB · 1.4s · $0\n  💬 moshscript 1ee98950158afd85\n  💬 c0mpute 69f1c48cb425b410\n  💬 herd 5527e537a2771ec6\n  💬 pit d2d165dff04ba225\n```\n\n[Read more in the book](https://moshscript.com/book#ch-network)"
+    },
+    {
+      "id": "ex-ai-summary",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### ai() reads command output\n\nRun a command on the network, hand its output to the network's models, print the answer.\n\n```js\n#!/usr/bin/env moshscript\nconst pkgs = $(apk info 2>/dev/null | sort | tr '\\n' ' ')\nsay(await ai(`Here is the full package list of a Linux container: ${pkgs}\\nIn one short sentence, what kind of system is this?`))\n```\n\n`moshscript ai-summary.mosh`\n\n```text\n⚡ $(apk info 2>/dev/null | sort | tr '\\n' ' ') → c0mpute network @AmaKBdpB · 2.1s · $0\n  🧠 ai() → c0mpute: Here is the full package list of a Linux container: alpine-b…\n  💬 This is a minimal Linux system, specifically an Alpine Linux container.\n```\n\n[Read more in the book](https://moshscript.com/book#ch-ai)"
+    },
+    {
+      "id": "ex-pipe",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### Pipe between remote and local\n\nLocal data goes in as stdin to a network command; its output comes back and goes through a local one.\n\n```js\n#!/usr/bin/env moshscript\n// local data in, remote work, local result out\nconst csv = \"name,score\\nada,91\\nlinus,78\\ngrace,99\\n\"\nconst top = await net.exec(\"sort -t, -k2 -nr | head -n 2\", { stdin: csv.split(\"\\n\").slice(1).join(\"\\n\") })\nconst local = await net.exec(\"tr a-z A-Z\", { backend: \"local\", stdin: top.stdout })\nsay(local.stdout.trim().replace(/\\n/g, \" | \"))\n```\n\n`moshscript pipe.mosh`\n\n```text\n⚡ $(sort -t, -k2 -nr | head -n 2) → c0mpute network @AmaKBdpB · 4.8s · $0\n  ⚡ $(tr a-z A-Z) → local · 0.0s\n  💬 GRACE,99 | ADA,91\n```\n\n[Read more in the book](https://moshscript.com/book#ch-backends)"
+    },
+    {
+      "id": "ex-herd",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### An agent herd\n\nStart two coding agents, prompt both, wait for both, read one's screen. Shown with --dry-run, which narrates each step without starting the agents.\n\n```js\n#!/usr/bin/env moshscript\n// two coding agents in parallel, then read what each one left on screen\nherdStart(\"claude\", { name: \"api\" })\nherdStart(\"codex\", { name: \"web\" })\nherdPrompt(\"api\", \"add a /health route that returns 200\")\nherdPrompt(\"web\", \"show the /health status in the footer\")\nawait herdWait([\"api\", \"web\"])\nsay(herdRead(\"api\", { lines: 20 }) || \"(dry run: nothing on screen yet)\")\n```\n\n`moshscript herd.mosh --dry-run`\n\n```text\n🐑 herdStart(claude) → would run: moshcode herd start claude --json --name api\n  🐑 herdStart(codex) → would run: moshcode herd start codex --json --name web\n  💬 herdPrompt(api) → would send: add a /health route that returns 200\n  💬 herdPrompt(web) → would send: show the /health status in the footer\n  ⏳ herdWait([api, web]) → would wait for all of them to reach blocked/done/idle\n  📖 herdRead(api) → would read its screen\n  💬 (dry run: nothing on screen yet)\n```\n\n[Read more in the book](https://moshscript.com/book#ch-herds)"
+    },
+    {
+      "id": "ex-ci-check",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### A CI-style check\n\nThree checks on three clean images in parallel; the script exits 1 if any of them fails.\n\n```js\n#!/usr/bin/env moshscript\n// a CI-style gate: run the checks on clean containers, fail the script if any fails\nconst checks = {\n  \"python syntax\": [\"python\", \"printf 'def add(a, b):\\\\n    return a + b\\\\n' > m.py && python -m py_compile m.py\"],\n  \"node test\": [\"node\", \"node -e \\\"require('assert').strictEqual(1 + 1, 2)\\\"\"],\n  \"shell lint\": [\"alpine\", \"sh -n -c 'for f in a b; do echo $f; done'\"],\n}\nconst results = await Promise.all(Object.entries(checks).map(([name, [image, cmd]]) => net.exec(cmd, { image }).then((r) => [name, r])))\nfor (const [name, r] of results) say(`${r.ok ? \"PASS\" : \"FAIL\"} ${name}`)\nif (results.some(([, r]) => !r.ok)) process.exit(1)\n```\n\n`moshscript ci-check.mosh`\n\n```text\n⚡ $(node -e \"require('assert').strictEqual(1 + 1, 2)\") → c0mpute network @AmaKBdpB · 2.5s · $0\n  ⚡ $(printf 'def add(a, b):\\n return a + b\\n' > m.py && python...) → c0mpute network @AmaKBdpB · 6.8s · $0\n  ⚡ $(sh -n -c 'for f in a b; do echo $f; done') → c0mpute network @AmaKBdpB · 0.9s · $0\n  💬 PASS python syntax\n  💬 PASS node test\n  💬 PASS shell lint\n```\n\n[Read more in the book](https://moshscript.com/book#ch-cookbook)"
+    },
+    {
+      "id": "ex-scrape",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### Scrape and summarize\n\nNetwork access is off by default; { network: true } turns it on for one command.\n\n```js\n#!/usr/bin/env moshscript\n// network: true lets this one container reach the internet\nconst page = await net.exec(\"wget -qO- https://example.com | grep -o '<p>[^<]*' | sed 's/<p>//'\", { network: true })\nsay(await ai(`Here is the text of the page at example.com:\\n${page.stdout}\\nSummarize it in one sentence.`))\n```\n\n`moshscript scrape.mosh`\n\n```text\n⚡ $(wget -qO- https://example.com | grep -o '<p>[^<]*' | sed ...) → c0mpute network @AmaKBdpB · 5.5s · $0\n  🧠 ai() → c0mpute: Here is the text of the page at example.com:\nThis domain is …\n  💬 The domain example.com is intended for use in documentation examples and should not be relied upon for testing or monitoring purposes.\n```\n\n[Read more in the book](https://moshscript.com/book#ch-cookbook)"
+    },
+    {
+      "id": "ex-transform",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### A data transform on the python image\n\nCSV in on stdin, JSON out, parsed back in the script.\n\n```js\n#!/usr/bin/env moshscript\n// CSV in, JSON out, on the python image\nconst csv = \"city,temp_c\\nOslo,-3\\nLagos,31\\nLima,19\\n\"\nconst py = \"import csv,json,sys; rows=list(csv.DictReader(sys.stdin)); print(json.dumps([{**r, 'temp_f': round(int(r['temp_c'])*9/5+32)} for r in rows]))\"\nconst r = await net.exec(`python3 -c ${net.quote(py)}`, { image: \"python\", stdin: csv })\nfor (const row of JSON.parse(r.stdout)) say(`${row.city}: ${row.temp_f}F`)\n```\n\n`moshscript transform.mosh`\n\n```text\n⚡ $(python3 -c 'import csv,json,sys; rows=list(csv.DictReader...) → c0mpute network @AmaKBdpB · 2.7s · $0\n  💬 Oslo: 27F\n  💬 Lagos: 88F\n  💬 Lima: 66F\n```\n\n[Read more in the book](https://moshscript.com/book#ch-network)"
+    },
+    {
+      "id": "ex-errors",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### Exit codes and errors\n\nA non-zero exit is a value you check, not an exception; a refused request is an exception you catch.\n\n```js\n#!/usr/bin/env moshscript\n// $() never throws on a non-zero exit: check $.last, or use $.run for the whole result\n$(ls /nope)\nsay(`exit ${$.last.code}, ok=${$.last.ok}, stderr: ${$.last.stderr.trim()}`)\nconst r = $.run(\"grep -q root /etc/passwd\")\nif (r.ok) say(\"root is in /etc/passwd\")\ntry {\n  $.config({ image: \"windows\" })\n  $(echo never)\n} catch (e) {\n  say(`caught: ${e.message.slice(0, 70)}`)\n}\n```\n\n`moshscript errors.mosh`\n\n```text\n⚡ $(ls /nope) → c0mpute network @AmaKBdpB · 1.1s · $0 · exit 1\nls: /nope: No such file or directory\n  💬 exit 1, ok=false, stderr: ls: /nope: No such file or directory\n  ⚡ $(grep -q root /etc/passwd) → c0mpute network @AmaKBdpB · 1.5s · $0\n  💬 root is in /etc/passwd\n  💬 caught: moshscript: network exec refused (HTTP 400 bad_request): image: one of\n```\n\n[Read more in the book](https://moshscript.com/book#ch-errors)"
+    },
+    {
+      "id": "ex-dry-run",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### Preview the cost with --dry-run\n\nNothing runs and nothing is charged; each command shows its image, its cap and how long the cap lets it run.\n\n```js\n#!/usr/bin/env moshscript\n// run with --dry-run: nothing runs, nothing is charged, every command shows its image and cap\n$.config({ maxUsd: 0.005 })\n$(apk add --no-cache jq)\nawait net.exec(\"python3 -V\", { image: \"python\", maxUsd: 0.02 })\n```\n\n`moshscript dry-run.mosh --dry-run`\n\n```text\n⚡ $(apk add --no-cache jq) → would run on the c0mpute network (image alpine, cap $0.005, up to 40s, from $0.0011)\n  ⚡ $(python3 -V) → would run on the c0mpute network (image python, cap $0.02, up to 190s, from $0.0011)\n```\n\n[Read more in the book](https://moshscript.com/book#ch-pricing)"
+    },
+    {
+      "id": "ex-quoting",
+      "type": "markdown",
+      "enabled": true,
+      "content": "### Values are quoted, never commands\n\nIn the tagged template form (a $ right before a backtick string) every interpolated value is shell-quoted, so input cannot inject a command.\n\n```js\n#!/usr/bin/env moshscript\n// values in $`...` are shell-quoted: user input can never become a command\nconst name = \"x; rm -rf /\"\nsay($`printf 'hello, %s' ${name}`)\n```\n\n`moshscript quoting.mosh`\n\n```text\n⚡ $(printf 'hello, %s' 'x; rm -rf /') → c0mpute network @AmaKBdpB · 1.2s · $0\n  💬 hello, x; rm -rf /\n```\n\n[Read more in the book](https://moshscript.com/book#ch-backends)"
     },
     {
       "id": "price",
@@ -50,7 +128,7 @@
       "id": "start",
       "type": "markdown",
       "enabled": true,
-      "content": "## Get started\n\n```sh\ncurl -fsSL https://moshcoding.com/install.sh | sh\nc0mpute login\nmoshscript examples/network.mosh\n```\n\n`--dry-run` shows what would run and the cap. `--local` runs the commands on your own machine."
+      "content": "## Get started\n\n```sh\nnpm i -g moshcode        # or: curl -fsSL https://moshcoding.com/install.sh | sh\nc0mpute login            # or /login inside moshcode\necho \"say(\\$(uname -sm))\" > hello.mosh\nmoshscript hello.mosh\n```\n\n`--dry-run` shows what would run and the cap. `--local` runs the commands on your own machine. The [free book](https://moshscript.com/book) covers the rest."
     }
   ]
 }

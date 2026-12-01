@@ -225,3 +225,8 @@ export function renderMarkdown(md: string): string {
   closeList();
   return out.join("\n");
 }
+
+/** A content block id that is safe as an in-page anchor (#examples), else no id. */
+export function blockAnchor(id: string): string | undefined {
+  return /^[a-z][a-z0-9-]{0,40}$/.test(id) ? id : undefined;
+}
