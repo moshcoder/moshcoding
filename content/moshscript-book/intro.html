@@ -1,3 +1,126 @@
-<h2 id="what-moshscript-is">1. What moshscript is</h2>
-<p>Placeholder: the book build replaces this file with chapter 1 (pandoc HTML fragment).</p>
-<pre><code>say($(uname -sm))</code></pre>
+<h1 id="ch-intro">What moshscript is</h1>
+<p>moshscript is a scripting language for people who live in the
+terminal. A <code>.mosh</code> file reads like a shell script and runs
+like JavaScript, because it is JavaScript: every line of valid
+JavaScript is valid moshscript. On top of that it adds a small
+vocabulary of commands and two things no other scripting language has
+built in.</p>
+<ol type="1">
+<li><strong><code>$(cmd)</code> runs on the c0mpute network.</strong> It
+looks like a shell's command substitution and behaves like one: it runs
+<code>cmd</code> and gives you its standard output as a string. The
+difference is where <code>cmd</code> runs. A c0mpute node starts a
+fresh, locked-down container, runs the command in it, and sends the
+output back. Your laptop never runs it.</li>
+<li><strong><code>ai(prompt)</code> asks the network's models.</strong>
+One call, a string back. No SDK, no client object, no key in your
+script: it uses the same c0mpute account as <code>$(cmd)</code>.</li>
+</ol>
+<p>That is what "the first programming language with a built-in
+distributed AI engine" means in practice. Distributed: the commands run
+on other machines, as many at once as you like. AI engine: a model is
+one function call away, inside the same script that gathered the data it
+is reading.</p>
+<h2 id="a-taste">A taste</h2>
+<p>Here is a whole script. Read it once; every piece of it is explained
+later in the book.</p>
+<p><em><code>examples/01-taste.mosh</code></em></p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode js moshscript"><code class="sourceCode javascript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">#!/usr/bin/env moshscript</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co">// A taste: one command on the network, three at once, and a model reading the results.</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> os <span class="op">=</span> <span class="fu">$</span>(<span class="op">.</span> <span class="op">/</span>etc<span class="op">/</span>os<span class="op">-</span>release <span class="op">&amp;&amp;</span> echo $PRETTY_NAME)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="vs">`a c0mpute node ran this in </span><span class="sc">${</span>os<span class="sc">}</span><span class="vs">`</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [py<span class="op">,</span> js<span class="op">,</span> sh] <span class="op">=</span> <span class="cf">await</span> <span class="bu">Promise</span><span class="op">.</span><span class="fu">all</span>([</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  net<span class="op">.</span><span class="fu">exec</span>(<span class="st">&quot;python3 -c &#39;print(2 ** 64)&#39;&quot;</span><span class="op">,</span> { <span class="dt">image</span><span class="op">:</span> <span class="st">&quot;python&quot;</span> })<span class="op">,</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  net<span class="op">.</span><span class="fu">exec</span>(<span class="st">&quot;node -p &#39;2n ** 64n&#39;&quot;</span><span class="op">,</span> { <span class="dt">image</span><span class="op">:</span> <span class="st">&quot;node&quot;</span> })<span class="op">,</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  net<span class="op">.</span><span class="fu">exec</span>(<span class="st">&quot;echo $((2 ** 64))&quot;</span>)<span class="op">,</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>])</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> answers <span class="op">=</span> { <span class="dt">python</span><span class="op">:</span> py<span class="op">.</span><span class="at">stdout</span><span class="op">.</span><span class="fu">trim</span>()<span class="op">,</span> <span class="dt">node</span><span class="op">:</span> js<span class="op">.</span><span class="at">stdout</span><span class="op">.</span><span class="fu">trim</span>()<span class="op">,</span> <span class="dt">sh</span><span class="op">:</span> sh<span class="op">.</span><span class="at">stdout</span><span class="op">.</span><span class="fu">trim</span>() }</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(answers)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(<span class="cf">await</span> <span class="fu">ai</span>(<span class="vs">`Three runtimes printed these numbers: </span><span class="sc">${</span><span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(answers)<span class="sc">}</span><span class="vs">. In one sentence, why is the shell&#39;s number different?`</span>))</span></code></pre></div>
+<pre class="text output"><code>$ moshscript 01-taste.mosh
+  ⚡ $(. /etc/os-release &amp;&amp; echo $PRETTY_NAME) → c0mpute network @AmaKBdpB · 10.9s · $0
+a c0mpute node ran this in Alpine Linux v3.20
+  ⚡ $(python3 -c &#39;print(2 ** 64)&#39;) → c0mpute network @AmaKBdpB · 2.5s · $0
+  ⚡ $(node -p &#39;2n ** 64n&#39;) → c0mpute network @AmaKBdpB · 6.2s · $0
+  ⚡ $(echo $((2 ** 64))) → c0mpute network @AmaKBdpB · 0.9s · $0
+{
+  python: &#39;18446744073709551616&#39;,
+  node: &#39;18446744073709551616n&#39;,
+  sh: &#39;0&#39;
+}
+  🧠 ai() → c0mpute: Three runtimes printed these numbers: {&quot;python&quot;:&quot;18446744073…
+The shell&#39;s number is different because it represents a signed integer, while the numbers from Python and Node.js represent unsigned integers, leading to a different interpretation of the maximum value.</code></pre>
+<p>Four network jobs and one model call. The first line read
+<code>/etc/os-release</code> on a node. The three in the middle ran as
+separate jobs, each in its own image (Python, Node and plain Alpine),
+and came back as ordinary JavaScript values: Python and Node printed 2
+to the 64th power, and the shell printed 0, because shell arithmetic is
+64-bit and wraps. The last line handed those values to a model and
+printed its explanation, which is only half right: the real reason is
+that the shell's 64-bit arithmetic wrapped around to 0. Models are fast
+and often close; Chapter 8 is about checking what they say. There was no
+Docker on this machine, no SSH key, no cloud console and no API
+client.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Shell scripts are great at gluing commands together and bad at almost
+everything else: data structures, error handling, concurrency, talking
+to APIs. JavaScript is good at all of those and clumsy at running
+commands. moshscript keeps the shell's best idea, <code>$(...)</code>,
+and puts it inside a real programming language.</p>
+<p>Then it moves the commands off your machine. That buys you three
+things:</p>
+<ul>
+<li><strong>Isolation.</strong> A command you do not fully trust (a
+build, an installer, a script from an issue thread) runs in a throwaway
+container with no network, no access to your files and no access to your
+keys.</li>
+<li><strong>Parallelism.</strong> <code>net.exec()</code> returns a
+promise, so <code>Promise.all</code> turns twenty commands into twenty
+jobs.</li>
+<li><strong>Clean, repeatable environments.</strong> Every run starts
+from the same pinned image. "Works on my machine" becomes "works on a
+fresh Alpine 3.20".</li>
+</ul>
+<p>And because the model lives in the same language, a script can do the
+boring part (gather, filter, count) with commands and hand only the
+interesting part to <code>ai()</code>.</p>
+<h2 id="where-it-comes-from">Where it comes from</h2>
+<p>moshscript is part of <strong>moshcode</strong>, a command-line tool
+that conducts coding agents (Claude Code, Codex, Gemini and others) and
+a set of workflow CLIs. moshcode started with a toy loop language for
+its pit (its interactive prompt). Product requirement 0004 in the
+moshcode repository
+(<code>prd/0004-moshscript-run-programmable-moshcode.md</code>) turned
+that toy into a real language with one rule: <strong>"secretly all JS is
+legal."</strong> The simple surface stays simple, and anything
+JavaScript can do, a <code>.mosh</code> file can do.</p>
+<p>The network half came later. c0mpute DIP 0040 ("exec on the c0mpute
+network") defined one paid primitive: run one shell command on a c0mpute
+node and return its output. moshcode 0.130.0 wired <code>$(cmd)</code>
+to it, and pointed <code>ai()</code> at c0mpute's own models.</p>
+<h2 id="what-you-need">What you need</h2>
+<ul>
+<li><strong>Node.js 20 or newer</strong>, because moshscript runs on
+Node.</li>
+<li><strong>moshcode</strong>, which installs the
+<code>moshscript</code> command (Chapter 2).</li>
+<li><strong>A c0mpute account</strong> with a little balance, for
+<code>$(cmd)</code> on the network and for <code>ai()</code>. Without
+one you can still run everything with <code>--local</code>, which runs
+commands on your own machine for free.</li>
+</ul>
+<h2 id="how-this-book-is-organized">How this book is organized</h2>
+<p>Chapters 2 to 4 get you running and cover the language itself:
+install, the "it is all JavaScript" model, and the built-in commands.
+Chapters 5 to 7 are about the network: <code>$(cmd)</code> and
+<code>net.exec</code>, backends and dry runs, and what happens when
+commands fail. Chapter 8 is <code>ai()</code>. Chapters 9 and 10 are
+money and safety: what it costs and what the sandbox does and does not
+protect. Chapter 11 is agent herds, where moshscript drives coding
+agents on your machine. Chapter 12 is a cookbook of complete scripts.
+Chapters 13 and 14 are troubleshooting and a reference you can keep open
+while you work.</p>
+<p>If you only read one chapter, read Chapter 5.</p>
