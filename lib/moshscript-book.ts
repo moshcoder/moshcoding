@@ -103,3 +103,11 @@ export function bookJsonLd() {
     hasPart: CHAPTERS.map((c) => ({ "@type": "Chapter", position: c.n, name: c.title })),
   };
 }
+
+/** What the gate form says when the request fails without a message of its own. */
+export function gateErrorMessage(status: number): string {
+  if (status === 429) return "Too many requests from here. Please try again in an hour.";
+  if (status >= 500 || status === 0)
+    return "We could not reach the book server just now. Please try again in a minute, or email hello@c0mpute.com and we will send you the book.";
+  return "Something went wrong sending the link. Please check the address and try again.";
+}
