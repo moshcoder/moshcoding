@@ -24,7 +24,7 @@ export const BOOK = {
   formats: "Free, by email: PDF, EPUB, HTML, Markdown (single file and per chapter) and plain text.",
   author: "Profullstack, Inc.",
   publisher: "c0mpute",
-  edition: "Edition 1.0, December 2026",
+  edition: "Edition 1.1, December 2026",
   license: "CC BY-SA 4.0",
 };
 
