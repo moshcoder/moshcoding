@@ -12,9 +12,15 @@ test("app host lists its public pages on its own host", () => {
 });
 
 test("a parked domain lists only its own home page", () => {
+  const xml = sitemapXml("moshcoders.com", "moshcoding.com");
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(locs, ["https://moshcoders.com/"]);
+});
+
+test("moshscript.com also lists its book pages", () => {
   const xml = sitemapXml("moshscript.com", "moshcoding.com");
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.deepEqual(locs, ["https://moshscript.com/"]);
+  assert.deepEqual(locs, ["https://moshscript.com/", "https://moshscript.com/book", "https://moshscript.com/book/sample"]);
 });
 
 test("host is taken from the request, without www or port", () => {

@@ -530,3 +530,53 @@ dialog.qhelp::backdrop { background: rgba(0,0,0,.72); backdrop-filter: blur(2px)
   font-family: var(--mono); background: var(--panel);
   border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px;
 }
+
+/* moshscript.com/book: the free book's landing and sample chapter */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.bk { max-width: 860px; margin: 0 auto; padding: 32px 16px 56px; color: var(--bone); line-height: 1.65; }
+.bk a { color: var(--acid); }
+.bk-crumbs { font-family: var(--mono); font-size: 13px; color: var(--ash); margin-bottom: 24px; }
+.bk-hero { display: grid; gap: 28px; grid-template-columns: minmax(0, 220px) 1fr; align-items: start; }
+@media (max-width: 640px) { .bk-hero { grid-template-columns: 1fr; } .bk-cover { max-width: 180px; margin: 0 auto; } }
+.bk-cover { width: 100%; height: auto; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.6); background: var(--panel); }
+.bk-kicker { font-family: var(--mono); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--acid); margin: 0 0 8px; }
+.bk-title { font-family: var(--display); font-weight: 400; font-size: clamp(40px, 8vw, 72px); line-height: 1; margin: 0; color: var(--acid); }
+.bk-sub { font-size: 19px; line-height: 1.35; margin: 10px 0 14px; }
+.bk-pitch, .bk-formats { font-size: 15px; margin: 0 0 12px; }
+.bk-formats { color: var(--ash); font-size: 13px; }
+.bk-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 16px 0; }
+.bk-end { margin-top: 40px; }
+.bk-end h2 { margin: 0 0 12px; font-size: 20px; }
+.bk-links { font-size: 14px; }
+.bk-form { display: flex; flex-direction: column; gap: 10px; }
+.bk-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.bk-row input { flex: 1 1 12rem; min-width: 0; background: var(--ink); color: var(--bone); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 15px; }
+.bk-row input:focus { outline: none; border-color: var(--acid); }
+.bk-row button { background: var(--acid); color: #0a0c08; border: 0; border-radius: 6px; padding: 10px 16px; font-weight: 700; cursor: pointer; }
+.bk-row button:disabled { opacity: .6; }
+.bk-check { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.5; color: var(--ash); }
+.bk-check input { margin-top: 3px; }
+.bk-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.bk-err { color: var(--danger); font-size: 13px; margin: 0; }
+.bk-note { color: var(--ash); font-size: 12.5px; margin: 0; }
+.bk-sent { margin: 0; }
+.bk-sent b { color: var(--acid); }
+.bk-toc { margin-top: 40px; }
+.bk-toc h2 { font-size: 22px; margin: 0 0 12px; }
+.bk-toc ol { padding-left: 24px; margin: 0; }
+.bk-toc li { margin: 0 0 10px; scroll-margin-top: 16px; }
+.bk-toc li span { display: block; color: var(--ash); font-size: 14px; }
+.bk-toc li:target b { color: var(--acid); }
+.bk-chapter { margin-top: 40px; font-size: 16px; }
+.bk-chapter h1, .bk-chapter h2 { font-size: 26px; line-height: 1.2; margin: 32px 0 12px; }
+.bk-chapter h3 { font-size: 19px; margin: 26px 0 8px; }
+.bk-chapter p, .bk-chapter ul, .bk-chapter ol { margin: 0 0 14px; }
+.bk-chapter code { font-family: var(--mono); font-size: .9em; background: #0b0d0a; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+.bk-chapter pre { background: #0b0d0a; border: 1px solid var(--line); border-left: 3px solid var(--acid); border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 0; }
+.bk-chapter pre code { border: 0; background: none; padding: 0; font-size: 13px; line-height: 1.55; white-space: pre; }
+.bk-chapter blockquote { border-left: 3px solid var(--acid); margin: 0 0 14px; padding: 4px 0 4px 14px; color: var(--ash); }
+.bk-chapter table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; margin: 0 0 16px; font-size: 14px; }
+.bk-chapter th, .bk-chapter td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.bk-chapter th { background: var(--panel); }
+.bk-fine { color: var(--ash); font-size: 12.5px; margin-top: 24px; }
+.t-block { scroll-margin-top: 16px; }

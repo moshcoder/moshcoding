@@ -6,6 +6,11 @@
 
 const APP_PATHS = ["/", "/pit", "/videos", "/badges", "/signup", "/login"];
 
+/** Parked domains that serve pages beyond their home page (moshscript.com/book). */
+const HOST_PATHS: Record<string, string[]> = {
+  "moshscript.com": ["/", "/book", "/book/sample"],
+};
+
 /** The bare request host (lowercase, no port, no www.), or null if unusable. */
 export function sitemapHost(raw: string | null | undefined): string | null {
   const host = (raw || "").split(",")[0].trim().toLowerCase().split(":")[0].replace(/^www\./, "");
@@ -19,9 +24,10 @@ export function appHost(): string {
     .replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase().replace(/^www\./, "");
 }
 
-/** Public paths for a host: the app's pages on the app host, "/" on a parked domain. */
+/** Public paths for a host: the app's pages on the app host, "/" on a parked domain (plus any HOST_PATHS). */
 export function sitemapPaths(host: string, app = appHost()): string[] {
-  return host === app ? APP_PATHS : ["/"];
+  if (host === app) return APP_PATHS;
+  return HOST_PATHS[host] || ["/"];
 }
 
 const esc = (s: string) =>
