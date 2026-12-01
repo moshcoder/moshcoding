@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FORM_TOKEN_URL, PRIVACY_URL, buildBookRequest } from "@/lib/moshscript-book";
+import { FORM_TOKEN_URL, PRIVACY_URL, buildBookRequest, gateErrorMessage } from "@/lib/moshscript-book";
 
 // The email gate for the moshscript book. Posts to c0mpute.com's book API (the
 // one shared lead store), which emails a 7-day download link; opening it
@@ -36,13 +36,19 @@ export default function BookGate({ source }: { source: string }) {
     setState("sending");
     try {
       const { url, init } = buildBookRequest({ email, consent, updates, source, formToken: token, trap });
-      const r = await fetch(url, init);
+      let r: Response;
+      try {
+        r = await fetch(url, init);
+      } catch {
+        // A network or CORS failure: the browser says only "Failed to fetch".
+        throw new Error(gateErrorMessage(0));
+      }
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      if (!r.ok) throw new Error(typeof j.error === "string" && j.error ? j.error : gateErrorMessage(r.status));
       setState("sent");
     } catch (err) {
       setState("error");
-      setMsg(err instanceof Error ? err.message : "Something went wrong.");
+      setMsg(err instanceof Error ? err.message : gateErrorMessage(0));
     }
   }
 
