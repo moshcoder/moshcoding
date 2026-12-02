@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readSession, SESSION_COOKIE, coinpayConfigured } from "@/lib/session";
 import { allowedCommentOrigin } from "@/lib/comment-origins";
+import { requestHosts, resolveOrigin } from "@/lib/oauth-origin";
 import { signCommentToken, displayName } from "@/lib/comment-token";
 
 export const runtime = "nodejs";
@@ -18,7 +19,10 @@ export async function GET(req: NextRequest) {
   const s = readSession(req.cookies.get(SESSION_COOKIE)?.value);
   if (!s || s.sub.startsWith("acct:")) {
     const back = `/comments/auth?origin=${encodeURIComponent(origin)}`;
-    return NextResponse.redirect(new URL(`/auth/login?next=${encodeURIComponent(back)}`, req.nextUrl.origin.includes("localhost") ? req.url : (process.env.APP_BASE_URL || req.url)));
+    // The public host the user is on (req.url is the container's own address behind the proxy).
+    const secure = (req.headers.get("x-forwarded-proto") || "").split(",")[0].trim() !== "http";
+    const site = resolveOrigin(requestHosts(req.headers), secure);
+    return NextResponse.redirect(`${site}/auth/login?next=${encodeURIComponent(back)}`);
   }
   const name = displayName(s.sub, s.name);
   const { token, exp } = signCommentToken(s.sub, name);
