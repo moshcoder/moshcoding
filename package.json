@@ -12,6 +12,7 @@
     "dns": "bun run scripts/moshpit-dns.ts"
   },
   "dependencies": {
+    "@profullstack/abtest": "^0.1.0",
     "@profullstack/affiliates": "0.3.0",
     "@profullstack/coinpay-onboard": "^0.5.1",
     "@profullstack/cross-promo": "^0.1.0",

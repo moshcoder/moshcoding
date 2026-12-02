@@ -5,6 +5,7 @@
     "": {
       "name": "moshcoding",
       "dependencies": {
+        "@profullstack/abtest": "^0.1.0",
         "@profullstack/affiliates": "0.3.0",
         "@profullstack/coinpay-onboard": "^0.5.1",
         "@profullstack/cross-promo": "^0.1.0",
@@ -139,6 +140,8 @@
     "@next/swc-win32-arm64-msvc": ["@next/swc-win32-arm64-msvc@16.4.3", "", { "os": "win32", "cpu": "arm64" }, "sha512-lG1pPdPLk7gTyGb00n5JIMLdBJgjb+UEhSdZvFbhUMg0DyC6z4B7RnpSKF9VCd4imkLObVbXOFA0kFCpw7yFow=="],
 
     "@next/swc-win32-x64-msvc": ["@next/swc-win32-x64-msvc@16.4.3", "", { "os": "win32", "cpu": "x64" }, "sha512-NmQC9RkJdnPXRaMxtkCzobB3teVjqF33oSOnwDfi+XYGWWYpt+xlGK3mtktSKLbdjwaWbJu2OkkMiRFGUUncKg=="],
+
+    "@profullstack/abtest": ["@profullstack/abtest@0.1.0", "", { "bin": { "abtest": "dist/cli.js" } }, "sha512-5TN+1z93fLgAQ88mSbZl/ckg0noEET++hmLWuHcvlzf6nvlEf5aUMnHniKWDw0p8E/gx4LXXxGIS09SfHMK0dA=="],
 
     "@profullstack/affiliates": ["@profullstack/affiliates@0.3.0", "", { "dependencies": { "@profullstack/referrals": "^0.1.0" }, "bin": { "affiliates": "dist/cli.js" } }, "sha512-bp0iREciWetDWrQYOsa6SJRTzviekKwgJQuATT7vql+4equu7pN76q8tb3SP1oBMczydsv6rYUMvPpS6+QT7yQ=="],
 
