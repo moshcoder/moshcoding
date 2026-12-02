@@ -4,6 +4,7 @@ import { safeDomain, configFor } from "@/lib/config";
 import { isEmailConfigured, sendWaitlistVerification } from "@/lib/email";
 import { fireDomainEvent } from "@/lib/webhooks";
 import { WAITLIST_CORS } from "@/lib/waitlist-stats";
+import { cleanAb, recordConversion } from "@/lib/waitlist-ab";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,6 +49,10 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   try {
     const result = await addSignup({ email, dn: domain, ua: req.headers.get("user-agent"), ref });
     if (!result.already) void fireDomainEvent(domain, "waitlist.signup", { email, dn: domain, ref: ref || null });
+    const ab = cleanAb(body?.ab);
+    if (ab && !result.already) {
+      void recordConversion(ab, domain).catch((e) => console.error("waitlist ab conversion failed:", e?.message));
+    }
 
     // Already confirmed — nothing to send.
     if (result.verified) {
