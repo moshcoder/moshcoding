@@ -27,3 +27,13 @@ test("rate limit: 3 a minute, 10 an hour per identity", () => {
   for (let i = 0; i < 7; i++) assert.equal(postAllowed("u1", t0 + 120_000 * (i + 1)), true);
   assert.equal(postAllowed("u1", t0 + 120_000 * 9), false);
 });
+
+test("item keys: URLs and short tokens only", async () => {
+  const { cleanItem } = await import("../lib/comments.ts");
+  assert.equal(cleanItem("https://en.wikipedia.org/wiki/Atheism"), "https://en.wikipedia.org/wiki/Atheism");
+  assert.equal(cleanItem("faq:2"), "faq:2");
+  assert.equal(cleanItem("javascript:alert(1)"), null);
+  assert.equal(cleanItem('https://x.y/"><script>'), null);
+  assert.equal(cleanItem(""), null);
+  assert.equal(cleanItem("x".repeat(600)), null);
+});
