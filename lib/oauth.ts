@@ -30,6 +30,8 @@ export const REDIRECT_URI = process.env.OAUTH_REDIRECT_URI || `${APP_BASE_URL}/a
 export type OAuthMode = "login" | "connect";
 
 /** The short-lived cookies the start route sets and the callback reads. */
+/** A same-host path to land on after sign-in (only /comments/auth uses it). */
+export const NEXT_COOKIE = "cp_next";
 export const PENDING_COOKIES = { verifier: "cp_pkce", state: "cp_state", nonce: "cp_nonce", mode: "cp_mode" } as const;
 
 export function makePkce() {
