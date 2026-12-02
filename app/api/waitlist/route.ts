@@ -3,6 +3,7 @@ import { addSignup, verifySignup, getTenantConfig } from "@/lib/db";
 import { safeDomain, configFor } from "@/lib/config";
 import { isEmailConfigured, sendWaitlistVerification } from "@/lib/email";
 import { fireDomainEvent } from "@/lib/webhooks";
+import { WAITLIST_CORS } from "@/lib/waitlist-stats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,18 @@ function cleanRef(raw: unknown): string | null {
   return safe || null;
 }
 
+/** Preflight for launch pages on other origins (see WAITLIST_CORS). */
+export function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: WAITLIST_CORS });
+}
+
 export async function POST(req: NextRequest) {
+  const res = await handle(req);
+  for (const [k, v] of Object.entries(WAITLIST_CORS)) res.headers.set(k, v);
+  return res;
+}
+
+async function handle(req: NextRequest): Promise<NextResponse> {
   let body: any = {};
   try { body = await req.json(); } catch { /* empty */ }
   const email = String(body?.email || "").trim();
