@@ -694,6 +694,16 @@ export async function verifySignup(token: string): Promise<{ email: string; dn: 
   return { email: String(row.email), dn: String(row.dn) };
 }
 
+/** created_at/verified_at for one domain's signups (no emails), newest first. */
+export async function domainSignupTimes(dn: string): Promise<{ created_at: unknown; verified_at: unknown }[]> {
+  await ensureSchema();
+  const res = await db().execute({
+    sql: `SELECT created_at, verified_at FROM signups WHERE dn = ? ORDER BY id DESC LIMIT 100000`,
+    args: [dn],
+  });
+  return res.rows.map((r: any) => ({ created_at: r.created_at, verified_at: r.verified_at }));
+}
+
 export async function signupCount(): Promise<number> {
   await ensureSchema();
   const res = await db().execute(`SELECT count(*) AS n FROM signups`);
