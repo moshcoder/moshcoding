@@ -20,6 +20,8 @@ function ensureComments(): Promise<void> {
       created_at TEXT NOT NULL
     )`);
     await d.execute(`CREATE INDEX IF NOT EXISTS page_comments_dn ON page_comments (dn, id)`);
+    // Per-item threads (a resource URL, "faq:2", ...). SQLite has no ADD COLUMN IF NOT EXISTS.
+    try { await d.execute(`ALTER TABLE page_comments ADD COLUMN item TEXT`); } catch { /* already there */ }
     await d.execute(`CREATE TABLE IF NOT EXISTS page_shares (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
       dn         TEXT NOT NULL,
@@ -31,11 +33,20 @@ function ensureComments(): Promise<void> {
   return ready;
 }
 
-export type PublicPost = { id: number; parentId: number | null; rootId: number | null; depth: number; subject: string; body: string; author: string; createdAt: string };
+export type PublicPost = { id: number; parentId: number | null; rootId: number | null; depth: number; item: string | null; subject: string; body: string; author: string; createdAt: string };
+
+/** An item key: an http(s) URL or a short token like "faq:2"; anything else is page-level (null). */
+export function cleanItem(raw: unknown): string | null {
+  const s = String(raw ?? "").trim();
+  if (!s) return null;
+  if (s.length <= 500 && /^https?:\/\/[^\s<>"]+$/.test(s)) return s;
+  if (/^[a-z]{1,16}:[a-z0-9_-]{1,64}$/i.test(s)) return s;
+  return null;
+}
 
 const toPost = (r: any): PublicPost => ({
   id: Number(r.id), parentId: r.parent_id == null ? null : Number(r.parent_id), rootId: r.root_id == null ? null : Number(r.root_id),
-  depth: Number(r.depth || 0), subject: String(r.subject), body: String(r.body), author: String(r.author), createdAt: String(r.created_at),
+  depth: Number(r.depth || 0), item: r.item == null ? null : String(r.item), subject: String(r.subject), body: String(r.body), author: String(r.author), createdAt: String(r.created_at),
 });
 
 export async function listPosts(dn: string): Promise<PublicPost[]> {
@@ -50,13 +61,14 @@ export async function getPost(dn: string, id: number): Promise<PublicPost | null
   return res.rows[0] ? toPost(res.rows[0]) : null;
 }
 
-export async function addPost(p: { dn: string; parent: PublicPost | null; subject: string; body: string; sub: string; author: string }): Promise<PublicPost> {
+export async function addPost(p: { dn: string; parent: PublicPost | null; item?: string | null; subject: string; body: string; sub: string; author: string }): Promise<PublicPost> {
   await ensureComments();
   const now = new Date().toISOString();
   const res = await db().execute({
-    sql: `INSERT INTO page_comments (dn, parent_id, root_id, depth, subject, body, author_sub, author, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
-    args: [p.dn, p.parent?.id ?? null, p.parent ? (p.parent.rootId ?? p.parent.id) : null, p.parent ? p.parent.depth + 1 : 0, p.subject, p.body, p.sub, p.author, now],
+    sql: `INSERT INTO page_comments (dn, parent_id, root_id, depth, item, subject, body, author_sub, author, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+    // A reply always belongs to its parent's item.
+    args: [p.dn, p.parent?.id ?? null, p.parent ? (p.parent.rootId ?? p.parent.id) : null, p.parent ? p.parent.depth + 1 : 0, p.parent ? p.parent.item : (p.item ?? null), p.subject, p.body, p.sub, p.author, now],
   });
   return toPost(res.rows[0]);
 }

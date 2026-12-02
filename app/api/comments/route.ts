@@ -3,7 +3,7 @@ import { validatePost } from "@profullstack/comments/core";
 import { safeDomain } from "@/lib/config";
 import { WAITLIST_CORS } from "@/lib/waitlist-stats";
 import { bearer, readCommentToken } from "@/lib/comment-token";
-import { addPost, getPost, listPosts, postAllowed, shareCount } from "@/lib/comments";
+import { addPost, cleanItem, getPost, listPosts, postAllowed, shareCount } from "@/lib/comments";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +34,6 @@ export async function POST(req: NextRequest) {
   if (!v.ok) return NextResponse.json({ error: (v as { error: string }).error }, { status: 400, headers: CORS });
   const value = (v as { value: { subject: string; body: string } }).value;
   if (!postAllowed(who.sub)) return NextResponse.json({ error: "Slow down a little." }, { status: 429, headers: CORS });
-  const post = await addPost({ dn, parent, subject: value.subject, body: value.body, sub: who.sub, author: who.name });
+  const post = await addPost({ dn, parent, item: cleanItem(body?.item), subject: value.subject, body: value.body, sub: who.sub, author: who.name });
   return NextResponse.json({ post }, { status: 201, headers: CORS });
 }
