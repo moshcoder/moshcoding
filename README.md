@@ -72,6 +72,15 @@ moshcoding.com/?dn=yourdomain.com
 - **Waitlist** — `POST /api/waitlist { email, dn? }`, stored in **Postgres**
   (`signups` table, unique per email+domain) via `@profullstack/libsql-pg`. Domain owners
   can filter confirmed/pending signups and export the current view as CSV.
+- **Waitlist referrals** (`lib/waitlist-referrals.ts`) — every signup gets a code; the
+  signup answer carries `referral: {code, link, position, total, referrals}` (send
+  `site` = the page origin and `bump` = places per referral, default 3). A `ref` credits
+  its owner once the referred signup confirms: no self-referral (normalized email),
+  one credit per person per list, at most 3 credited signups per salted IP hash per
+  day. `GET /api/waitlist/referrals/leaderboard?dn=&limit=` is public (handle or
+  `a***@d***.com`, never an email); `GET /api/waitlist/referrals/status?dn=&c=&s=` is
+  the signed page linked from the confirmation email, where people opt into a public
+  name. Keys derive from `SESSION_SECRET`.
 - **Login** — "Log in with CoinPayPortal" (OAuth2 Auth Code + PKCE); email captured to a
   `users` table. Self-disables until the `COINPAY_*` + `SESSION_SECRET` env vars are set.
 - **www → apex** redirect handled in `middleware.ts` (308 to `https://moshcoding.com`).

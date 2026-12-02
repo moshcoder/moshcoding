@@ -7,6 +7,18 @@ import { sqlTime } from "./sql-time";
 import { schemaSql } from "@profullstack/profile";
 import { schemaSql as webhookSchemaSql } from "@profullstack/webhooks";
 import { legacySecretToSpec } from "./webhook-legacy";
+import {
+  cleanRefCode,
+  DEFAULT_BUMP,
+  IP_DAILY_LIMIT,
+  isSelfReferral,
+  leaderboardEntries,
+  newRefCode,
+  normalizeEmail,
+  rankPositions,
+  siteHostFor,
+  type LeaderEntry,
+} from "./waitlist-referrals";
 
 let _db: Client | undefined;
 const POSTGRES_URL = /^postgres(ql)?:\/\//i;
@@ -79,6 +91,18 @@ async function initSchema(): Promise<void> {
   await addColumnIfMissing("signups", "verified_at", "TEXT");
   // Referral code from ?ref=<code> — first-touch attribution (see addSignup).
   await addColumnIfMissing("signups", "ref", "TEXT");
+  // Waitlist referrals (lib/waitlist-referrals.ts): the signup's own code, the
+  // code that validly referred it, the page host it joined on, a salted IP hash
+  // for the per-IP limit, and an opt-in public handle for the leaderboard.
+  await addColumnIfMissing("signups", "ref_code", "TEXT");
+  await addColumnIfMissing("signups", "referred_by", "TEXT");
+  await addColumnIfMissing("signups", "referred_at", "TEXT");
+  await addColumnIfMissing("signups", "email_norm", "TEXT");
+  await addColumnIfMissing("signups", "ip_hash", "TEXT");
+  await addColumnIfMissing("signups", "site_host", "TEXT");
+  await addColumnIfMissing("signups", "handle", "TEXT");
+  await d.execute(`CREATE UNIQUE INDEX IF NOT EXISTS signups_ref_code ON signups (ref_code)`);
+  await d.execute(`CREATE INDEX IF NOT EXISTS signups_dn_referred_by ON signups (dn, referred_by)`);
   await d.execute(`
     CREATE TABLE IF NOT EXISTS users (
       sub        TEXT PRIMARY KEY,
@@ -631,67 +655,249 @@ export type SignupResult = {
   verified: boolean;
   /** Verification token for the (new or still-unverified) signup, or null once verified. */
   token: string | null;
+  /** This signup's own referral code (lib/waitlist-referrals.ts). */
+  refCode: string;
+  /** The host the list's page lives on (the pit.world relay for a Moshpit name). */
+  siteHost: string;
+  /** Whether ?ref credited someone, and why not when it did not. Only when a ref was given. */
+  referral?: { credited: boolean; reason?: ReferralRefusal };
 };
+
+export type ReferralRefusal = "unknown" | "self" | "duplicate" | "ip_limit";
+
+/**
+ * Who referred a new signup, if anyone validly did: the code must belong to
+ * someone else on the same list (normalized email), the referred person must
+ * not already have been credited to anyone on this list, and one hashed IP may
+ * produce at most IP_DAILY_LIMIT referred signups per list per day.
+ */
+export async function resolveReferrer(opts: {
+  dn: string;
+  ref: string | null | undefined;
+  email: string;
+  ipHash?: string | null;
+  now?: Date;
+}): Promise<{ code: string | null; reason?: ReferralRefusal }> {
+  const code = cleanRefCode(opts.ref);
+  if (!code) return opts.ref ? { code: null, reason: "unknown" } : { code: null };
+  const ref = await db().execute({
+    sql: `SELECT email FROM signups WHERE ref_code = ? AND dn = ?`,
+    args: [code, opts.dn],
+  });
+  const row = ref.rows[0];
+  if (!row) return { code: null, reason: "unknown" };
+  if (isSelfReferral(row.email, opts.email)) return { code: null, reason: "self" };
+  const norm = normalizeEmail(opts.email);
+  const dup = await db().execute({
+    sql: `SELECT 1 AS x FROM signups WHERE dn = ? AND email_norm = ? AND referred_by IS NOT NULL LIMIT 1`,
+    args: [opts.dn, norm],
+  });
+  if (dup.rows.length) return { code: null, reason: "duplicate" };
+  if (opts.ipHash) {
+    const since = sqlTime(new Date((opts.now ?? new Date()).getTime() - 86_400_000));
+    const n = await db().execute({
+      sql: `SELECT count(*) AS n FROM signups WHERE dn = ? AND ip_hash = ? AND referred_by IS NOT NULL AND referred_at > ?`,
+      args: [opts.dn, opts.ipHash, since],
+    });
+    if (Number(n.rows[0]?.n ?? 0) >= IP_DAILY_LIMIT) return { code: null, reason: "ip_limit" };
+  }
+  return { code };
+}
+
+const isUniqueClash = (err: any) => /unique|duplicate/i.test(String(err?.message));
+
+/** The signup's referral code, assigning one to a row from before referrals existed. */
+export async function ensureRefCode(email: string, dn: string): Promise<string | null> {
+  await ensureSchema();
+  const e = email.toLowerCase();
+  const read = async () => {
+    const r = await db().execute({ sql: `SELECT ref_code FROM signups WHERE email = ? AND dn = ?`, args: [e, dn] });
+    return r.rows.length ? (r.rows[0].ref_code ? String(r.rows[0].ref_code) : "") : null;
+  };
+  const cur = await read();
+  if (cur === null) return null;
+  if (cur) return cur;
+  for (let i = 0; i < 5; i++) {
+    try {
+      await db().execute({
+        sql: `UPDATE signups SET ref_code = ?, email_norm = COALESCE(email_norm, ?) WHERE email = ? AND dn = ? AND ref_code IS NULL`,
+        args: [newRefCode(), normalizeEmail(e), e, dn],
+      });
+      break;
+    } catch (err: any) {
+      if (!isUniqueClash(err)) throw err;
+    }
+  }
+  return (await read()) || null;
+}
 
 /**
  * Records a waitlist signup as UNVERIFIED with a fresh verification token. On a
  * repeat signup that is still unverified it refreshes the token (so the route
  * can re-send the confirmation email); an already-verified signup is left alone.
+ * A new signup gets its own referral code, and `ref` credits a referrer only
+ * when resolveReferrer allows it (the credit counts once the signup confirms).
  */
 export async function addSignup(opts: {
   email: string;
   dn?: string | null;
   ua?: string | null;
   ref?: string | null;
+  ipHash?: string | null;
+  site?: string | null;
 }): Promise<SignupResult> {
   await ensureSchema();
   const domain = opts.dn || "moshcoding.com";
   const email = opts.email.toLowerCase();
   const token = randomBytes(24).toString("base64url");
   const ref = opts.ref || null;
+  const siteHost = siteHostFor(domain, opts.site);
 
-  const res = await db().execute({
-    sql: `INSERT INTO signups (email, dn, ua, token, ref) VALUES (?, ?, ?, ?, ?)
-          ON CONFLICT (email, dn) DO NOTHING`,
-    args: [email, domain, (opts.ua || "").slice(0, 300), token, ref],
-  });
-  if (res.rowsAffected > 0) {
-    return { ok: true, already: false, verified: false, token };
+  const before = await db().execute({ sql: `SELECT 1 AS x FROM signups WHERE email = ? AND dn = ?`, args: [email, domain] });
+  if (!before.rows.length) {
+    const referrer = await resolveReferrer({ dn: domain, ref, email, ipHash: opts.ipHash });
+    for (let i = 0; i < 5; i++) {
+      const refCode = newRefCode();
+      try {
+        const res = await db().execute({
+          sql: `INSERT INTO signups (email, dn, ua, token, ref, ref_code, referred_by, referred_at, email_norm, ip_hash, site_host)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (email, dn) DO NOTHING`,
+          args: [
+            email, domain, (opts.ua || "").slice(0, 300), token, ref, refCode,
+            referrer.code, referrer.code ? sqlTime() : null, normalizeEmail(email), opts.ipHash || null, siteHost,
+          ],
+        });
+        if (res.rowsAffected > 0) {
+          const referral = ref ? { referral: { credited: Boolean(referrer.code), ...(referrer.reason ? { reason: referrer.reason } : {}) } } : {};
+          return { ok: true, already: false, verified: false, token, refCode, siteHost, ...referral };
+        }
+        break; // lost a race with the same email: treat it as "already"
+      } catch (err: any) {
+        // A clash on the random ref_code: draw another. Anything else is real.
+        if (!isUniqueClash(err) || /email/i.test(String(err?.message))) throw err;
+      }
+    }
   }
 
   // Already on the list — report verification state, refreshing the token for a
   // resend when they still haven't confirmed.
   const existing = await db().execute({
-    sql: `SELECT verified_at FROM signups WHERE email = ? AND dn = ?`,
+    sql: `SELECT verified_at, site_host FROM signups WHERE email = ? AND dn = ?`,
     args: [email, domain],
   });
   const verified = Boolean(existing.rows[0]?.verified_at);
-  if (verified) return { ok: true, already: true, verified: true, token: null };
+  const refCode = (await ensureRefCode(email, domain)) || "";
+  const known = existing.rows[0]?.site_host ? String(existing.rows[0].site_host) : siteHost;
+  if (verified) return { ok: true, already: true, verified: true, token: null, refCode, siteHost: known };
 
   // Refresh the token for the resend; fill in the referral code only if we
   // don't already have one (first-touch attribution — never overwrite).
   await db().execute({
-    sql: `UPDATE signups SET token = ?, ref = COALESCE(ref, ?)
+    sql: `UPDATE signups SET token = ?, ref = COALESCE(ref, ?), site_host = COALESCE(site_host, ?)
            WHERE email = ? AND dn = ? AND verified_at IS NULL`,
-    args: [token, ref, email, domain],
+    args: [token, ref, siteHost, email, domain],
   });
-  return { ok: true, already: true, verified: false, token };
+  return { ok: true, already: true, verified: false, token, refCode, siteHost: known };
 }
 
-/** Marks the signup owning token as verified. Returns the row's email/dn, or null. */
-export async function verifySignup(token: string): Promise<{ email: string; dn: string } | null> {
+/** Marks the signup owning token as verified. Returns the row's email/dn and referral code, or null. */
+export async function verifySignup(
+  token: string,
+): Promise<{ email: string; dn: string; refCode: string | null; siteHost: string | null } | null> {
   if (!token) return null;
   await ensureSchema();
   const res = await db().execute({
     sql: `UPDATE signups
              SET verified_at = COALESCE(verified_at, ?), token = NULL
            WHERE token = ?
-           RETURNING email, dn`,
+           RETURNING email, dn, ref_code, site_host`,
     args: [sqlTime(), token],
   });
   const row = res.rows[0];
   if (!row) return null;
-  return { email: String(row.email), dn: String(row.dn) };
+  return {
+    email: String(row.email),
+    dn: String(row.dn),
+    refCode: row.ref_code ? String(row.ref_code) : null,
+    siteHost: row.site_host ? String(row.site_host) : null,
+  };
+}
+
+/** Confirmed referrals per referrer code on one list. */
+async function referralCounts(dn: string): Promise<Map<string, number>> {
+  const res = await db().execute({
+    sql: `SELECT referred_by, count(*) AS n FROM signups
+           WHERE dn = ? AND referred_by IS NOT NULL AND verified_at IS NOT NULL
+           GROUP BY referred_by`,
+    args: [dn],
+  });
+  return new Map(res.rows.map((r: any) => [String(r.referred_by), Number(r.n)]));
+}
+
+export type ReferralStatus = {
+  dn: string;
+  code: string;
+  siteHost: string;
+  position: number;
+  total: number;
+  referrals: number;
+  handle: string | null;
+  verified: boolean;
+};
+
+/** Where one referral code stands on its list: position after bumps, confirmed referrals, handle. */
+export async function referralStatus(dn: string, code: string, bump = DEFAULT_BUMP): Promise<ReferralStatus | null> {
+  await ensureSchema();
+  const me = await db().execute({
+    sql: `SELECT id, handle, site_host, verified_at FROM signups WHERE dn = ? AND ref_code = ?`,
+    args: [dn, code],
+  });
+  const row = me.rows[0];
+  if (!row) return null;
+  const counts = await referralCounts(dn);
+  const all = await db().execute({ sql: `SELECT id, ref_code FROM signups WHERE dn = ? ORDER BY id LIMIT 200000`, args: [dn] });
+  const rows = all.rows.map((r: any) => ({ id: String(r.id), refs: r.ref_code ? counts.get(String(r.ref_code)) || 0 : 0 }));
+  const pos = rankPositions(rows, bump);
+  return {
+    dn,
+    code,
+    siteHost: row.site_host ? String(row.site_host) : dn,
+    position: pos.get(String(row.id)) || rows.length,
+    total: rows.length,
+    referrals: counts.get(code) || 0,
+    handle: row.handle ? String(row.handle) : null,
+    verified: Boolean(row.verified_at),
+  };
+}
+
+/** The top referrers on one list: handle or masked email only, never a full address. */
+export async function referralLeaderboard(dn: string, limit = 10): Promise<LeaderEntry[]> {
+  await ensureSchema();
+  const n = Math.min(Math.max(Math.floor(limit) || 10, 1), 100);
+  const res = await db().execute({
+    sql: `SELECT r.email AS email, r.handle AS handle, count(*) AS n
+            FROM signups s JOIN signups r ON r.ref_code = s.referred_by AND r.dn = s.dn
+           WHERE s.dn = ? AND s.verified_at IS NOT NULL
+           GROUP BY r.id, r.email, r.handle
+           ORDER BY count(*) DESC, r.id ASC
+           LIMIT ?`,
+    args: [dn, n],
+  });
+  return leaderboardEntries(
+    res.rows.map((r: any) => ({ email: String(r.email), handle: r.handle ? String(r.handle) : null, referrals: Number(r.n) })),
+    n,
+  );
+}
+
+/** Set (or clear, with null) the public handle for a referral code. */
+export async function setReferralHandle(dn: string, code: string, handle: string | null): Promise<boolean> {
+  await ensureSchema();
+  const res = await db().execute({
+    sql: `UPDATE signups SET handle = ? WHERE dn = ? AND ref_code = ?`,
+    args: [handle, dn, code],
+  });
+  return res.rowsAffected > 0;
 }
 
 /** created_at/verified_at for one domain's signups (no emails), newest first. */

@@ -95,8 +95,19 @@ export async function sendWaitlistVerification(opts: {
   brand?: string;
   /** The tenant domain the signup came from (?dn=); defaults to moshcoding.com. */
   site?: string;
+  /** The signup's share link and signed status page (waitlist referrals). */
+  referral?: { link: string; statusUrl: string };
 }): Promise<SendResult> {
   const brand = opts.brand || "moshcoding";
+  const ref = opts.referral;
+  const refText = ref
+    ? `\n\nMove up the list: share your link. Each friend who confirms moves you up.\n${ref.link}\n\nSee your place and referrals: ${ref.statusUrl}`
+    : "";
+  const refHtml = ref
+    ? `<p style="margin:20px 0 6px;line-height:1.5;color:#c9c9c9">Move up the list: share your link. Each friend who confirms moves you up.</p>
+          <p style="margin:0 0 6px;font-size:13px;word-break:break-all"><a href="${escapeHtml(ref.link)}" style="color:#9EF01A">${escapeHtml(ref.link)}</a></p>
+          <p style="margin:0;font-size:12px"><a href="${escapeHtml(ref.statusUrl)}" style="color:#8a8a8a">See your place and referrals</a></p>`
+    : "";
   // "More from the network" for developers, below the confirm button so it
   // never competes with it. Never the sending site or moshcoding itself.
   // Never throws; falls back to the bundled catalog if the CDN is down.
@@ -113,6 +124,7 @@ export async function sendWaitlistVerification(opts: {
     `You're almost in. Confirm your email to lock in your spot on the ${brand} waitlist:\n\n` +
     `${url}\n\n` +
     `If you didn't request this, just ignore it — no account is created.` +
+    refText +
     (promo.text ? `\n\n${promo.text}` : "");
   const safeBrand = escapeHtml(brand);
   const safeUrl = escapeHtml(url);
@@ -134,6 +146,7 @@ export async function sendWaitlistVerification(opts: {
           <p style="margin:0;font-size:12px;color:#8a8a8a;line-height:1.5;word-break:break-all">
             Or paste this link:<br>${safeUrl}
           </p>
+          ${refHtml}
           <p style="margin:18px 0 0;font-size:12px;color:#6a6a6a">
             Didn't sign up? Ignore this — nothing happens.
           </p>
