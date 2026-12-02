@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { coinpayConfigured, readSession, SESSION_COOKIE } from "@/lib/session";
-import { makePkce, authorizeUrl, PENDING_COOKIES } from "@/lib/oauth";
+import { makePkce, authorizeUrl, PENDING_COOKIES, NEXT_COOKIE } from "@/lib/oauth";
 import { requestHosts, resolveOrigin, redirectUriFor } from "@/lib/oauth-origin";
 
 export const runtime = "nodejs";
@@ -39,5 +39,8 @@ export async function GET(req: NextRequest) {
   res.cookies.set(PENDING_COOKIES.state, state, opts);
   res.cookies.set(PENDING_COOKIES.nonce, nonce, opts);
   res.cookies.set(PENDING_COOKIES.mode, mode, opts);
+  // Where to land after sign-in: only a same-host path (the comments popup uses it).
+  const next = req.nextUrl.searchParams.get("next") || "";
+  if (next.startsWith("/comments/auth?")) res.cookies.set(NEXT_COOKIE, next, opts);
   return res;
 }
