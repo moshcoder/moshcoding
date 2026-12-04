@@ -3,12 +3,12 @@ import test from "node:test";
 
 process.env.TURSO_DATABASE_URL = "file::memory:";
 delete process.env.DATABASE_URL;
-process.env.SESSION_SECRET = "test-session-secret-0123456789abcdef";
-process.env.COINPAY_CLIENT_ID = "test-client";
+// Every test file runs in one process and lib/session.ts and lib/oauth.ts read
+// these once, when first imported: use the same values as the other tests.
+process.env.SESSION_SECRET = "test-secret";
+process.env.COINPAY_CLIENT_ID = "cp_test_client";
 process.env.COINPAY_CLIENT_SECRET = "test-client-secret";
-delete process.env.BUILDS_ADMIN_SUBS;
 delete process.env.BUILDS_ORIGINS;
-delete process.env.RESEND_API_KEY;
 
 const { NextRequest } = await import("next/server");
 const { signSession, SESSION_COOKIE } = await import("../lib/session.ts");
@@ -33,6 +33,9 @@ const DN = "comp.lang";
 const SITE = "https://comp.lang.pit.world";
 const BASE = "https://moshcoding.com";
 const ADMIN = "coinpay-admin-sub";
+const ADMINS = ` ${ADMIN} , other-admin `;
+// Set for the whole file, so no test depends on another having turned admin on.
+process.env.BUILDS_ADMIN_SUBS = ADMINS;
 const OWNER_KEY = "ab".repeat(32);
 const MIB = 1024 * 1024;
 
@@ -41,8 +44,9 @@ const gw = { sites: new Map(), down: false, asked: [] };
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
+  // Only the gateway is faked: another test file's requests go through untouched.
+  if (!u.startsWith(`${GATEWAY}/`)) return realFetch(url, init);
   gw.asked.push({ url: u, redirect: init.redirect });
-  if (!u.startsWith(`${GATEWAY}/`)) throw new Error(`unexpected fetch ${u}`);
   if (gw.down) throw new Error("gateway down");
   if (u === `${GATEWAY}/hosting/v1/sites`) {
     const sites = [...gw.sites].map(([site_id, s]) => ({ site_id, owner: s.owner ?? OWNER_KEY, seq: s.seq, size: s.size, name: "x", copies: 3, domains: [], path: `/s/${site_id}/` }));
@@ -54,7 +58,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (s.redirect) return new Response(null, { status: 302, headers: { location: s.redirect } });
   return new Response(s.file, { status: 200 });
 };
-test.after(() => { globalThis.fetch = realFetch; });
+test.after(() => { globalThis.fetch = realFetch; delete process.env.BUILDS_ADMIN_SUBS; });
 
 const site = (n) => n.toString(16).padStart(20, "0");
 const token = (sub, dn = DN, name = "Builder") => signBuildsToken(sub, name, dn).token;
@@ -270,7 +274,9 @@ test("admin is off (404) until BUILDS_ADMIN_SUBS is set, then only listed CoinPa
   assert.equal((await adminPost({ id, action: "approve" })).status, 404);
   assert.equal((await getBuild(id)).status, "pending");
 
-  process.env.BUILDS_ADMIN_SUBS = ` ${ADMIN} , other-admin `;
+  process.env.BUILDS_ADMIN_SUBS = "";
+  assert.equal((await adminPost({ id, action: "approve" })).status, 404, "empty is unset");
+  process.env.BUILDS_ADMIN_SUBS = ADMINS;
   assert.equal((await adminRoute.GET(req("/api/builds/admin", { origin: null }))).status, 401, "no session");
   assert.equal((await adminPost({ id, action: "approve" }, "someone-else")).status, 401);
   assert.equal((await adminPost({ id, action: "approve" }, `acct:${ADMIN}`)).status, 401, "a password account is not a CoinPay sub");
