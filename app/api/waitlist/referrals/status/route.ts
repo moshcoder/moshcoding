@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getTenantConfig, referralLeaderboard, referralStatus, setReferralHandle } from "@/lib/db";
 import { configFor, safeDomain } from "@/lib/config";
 import { WAITLIST_CORS } from "@/lib/waitlist-stats";
-import { clampBump, cleanHandle, cleanRefCode, referralLink, verifyStatus } from "@/lib/waitlist-referrals";
+import { clampBump, cleanHandle, cleanRefCode, memberReturnUrl, referralLink, verifyStatus } from "@/lib/waitlist-referrals";
 import { pageShell, statusPageHtml } from "@/lib/waitlist-referrals-page";
 import { appBaseUrl } from "@/lib/email";
 
@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
       hidden: { dn: who.dn, c: who.code, s: who.sig, b: String(who.bump) },
       leaderboard: await referralLeaderboard(who.dn, 10),
       saved: q.get("saved") === "1",
+      memberUrl: st.verified && who.dn !== "moshcoding.com" ? memberReturnUrl(st.siteHost, who.dn, st.code) : null,
     });
     return new NextResponse(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" } });
   } catch (err: any) {

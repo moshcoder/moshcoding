@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifySignup, getTenantConfig } from "@/lib/db";
 import { configFor, safeDomain } from "@/lib/config";
 import { appBaseUrl } from "@/lib/email";
-import { referralLink, statusUrl } from "@/lib/waitlist-referrals";
+import { memberReturnUrl, referralLink, statusUrl } from "@/lib/waitlist-referrals";
 import { esc, pageShell, shareBlock } from "@/lib/waitlist-referrals-page";
 
 export const runtime = "nodejs";
@@ -32,7 +32,10 @@ export async function GET(req: NextRequest) {
     // moshcoding.com signups go to the tenant page; a launch page to the host it
     // was joined on (the pit.world relay for a Moshpit name), else the name itself.
     const host = siteHost || dn;
-    const dest = dn === "moshcoding.com" ? appBaseUrl() : `https://${host}`;
+    // The link back to a launch page carries the member credential in its
+    // fragment (this page is only reachable from the confirmation email), so
+    // the page can prove a confirmed membership, e.g. to vote on builds.
+    const dest = dn === "moshcoding.com" ? appBaseUrl() : refCode ? memberReturnUrl(host, dn, refCode) : `https://${host}`;
     // With a referral code, stay on this page so the link can be copied and shared.
     const share = refCode
       ? `<p>Move up the list: share your link. Each friend who joins and confirms moves you up.</p>

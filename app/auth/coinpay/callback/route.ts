@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { coinpayConfigured, readSession, signSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/session";
-import { finishCoinpaySignIn, stateMatches, PENDING_COOKIES, NEXT_COOKIE } from "@/lib/oauth";
+import { finishCoinpaySignIn, stateMatches, PENDING_COOKIES, NEXT_COOKIE, allowedNext } from "@/lib/oauth";
 import { requestHosts, resolveOrigin, redirectUriFor } from "@/lib/oauth-origin";
 import { upsertUser, accountIdForCoinpay, linkCoinpay } from "@/lib/db";
 import { acceptInviteAndNotify, INVITE_COOKIE } from "@/lib/credits";
@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
     }
 
     const next = req.cookies.get(NEXT_COOKIE)?.value || "";
-    if (!invite && next.startsWith("/comments/auth?")) landing = `${origin}${next}`;
+    if (!invite && allowedNext(next)) landing = `${origin}${next}`;
     // Land back on the host the user started from, where the session cookie applies.
     const res = NextResponse.redirect(landing);
     res.cookies.delete(NEXT_COOKIE);

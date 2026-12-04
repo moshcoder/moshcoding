@@ -58,6 +58,8 @@ export function statusPageHtml(o: {
   hidden: Record<string, string>;
   leaderboard: LeaderEntry[];
   saved?: boolean;
+  /** Link back to the site with the member credential in its fragment (confirmed members only). */
+  memberUrl?: string | null;
 }): string {
   const hidden = Object.entries(o.hidden).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("");
   const body = `<h1>${esc(o.brand)} waitlist</h1>
@@ -71,6 +73,6 @@ ${leaderboardList(o.leaderboard)}
 <p class="muted">You show as a masked email (like a***@d***.com) unless you pick a public name. Leave it empty to stay masked.</p>
 ${o.saved ? `<p>Saved.</p>` : ""}
 <form class="handle" method="post" action="${esc(o.action)}">${hidden}<input name="handle" maxlength="24" placeholder="Public name" value="${esc(o.handle || "")}" aria-label="Public name"><button type="submit">Save</button></form>
-<p style="margin-top:24px"><a href="https://${esc(o.siteHost)}/">Back to ${esc(o.siteHost)}</a></p>`;
+<p style="margin-top:24px"><a href="${esc(o.memberUrl || `https://${o.siteHost}/`)}">Back to ${esc(o.siteHost)}</a>${o.memberUrl ? ` <span class="muted">(signs this browser in as a confirmed member, so you can vote on community builds)</span>` : ""}</p>`;
   return pageShell(`Your place on the ${o.brand} waitlist`, body);
 }
