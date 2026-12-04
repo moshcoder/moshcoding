@@ -10,6 +10,7 @@ import { legacySecretToSpec } from "./webhook-legacy";
 import {
   cleanRefCode,
   DEFAULT_BUMP,
+  hostNamesList,
   IP_DAILY_LIMIT,
   isSelfReferral,
   leaderboardEntries,
@@ -888,6 +889,31 @@ export async function referralLeaderboard(dn: string, limit = 10): Promise<Leade
     res.rows.map((r: any) => ({ email: String(r.email), handle: r.handle ? String(r.handle) : null, referrals: Number(r.n) })),
     n,
   );
+}
+
+/**
+ * Server-to-server check of a referral code (POST /api/waitlist/referrals/lookup).
+ * `exists`: the code belongs to a CONFIRMED signup on the list that `site` names
+ * (hostNamesList). `self`: `email`, normalized, is that signup's own email.
+ * An unknown code, an unconfirmed signup and a code from another list all answer
+ * the same. Nothing about the owner leaves this function.
+ */
+export async function referralLookup(
+  code: string | null,
+  site: string | null,
+  email?: string | null,
+): Promise<{ exists: boolean; self: boolean }> {
+  const none = { exists: false, self: false };
+  if (!code || !site) return none;
+  await ensureSchema();
+  const res = await db().execute({
+    sql: `SELECT dn, email, email_norm, verified_at FROM signups WHERE ref_code = ?`,
+    args: [code],
+  });
+  const row = res.rows[0];
+  if (!row || !row.verified_at || !hostNamesList(String(row.dn), site)) return none;
+  const owner = row.email_norm ? String(row.email_norm) : normalizeEmail(row.email);
+  return { exists: true, self: Boolean(email) && normalizeEmail(email) === owner };
 }
 
 /** Set (or clear, with null) the public handle for a referral code. */

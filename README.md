@@ -81,6 +81,14 @@ moshcoding.com/?dn=yourdomain.com
   `a***@d***.com`, never an email); `GET /api/waitlist/referrals/status?dn=&c=&s=` is
   the signed page linked from the confirmation email, where people opt into a public
   name. Keys derive from `SESSION_SECRET`.
+  `POST /api/waitlist/referrals/lookup {code, site, email?}` is server to server
+  (`Authorization: Bearer $REFERRAL_LOOKUP_KEY`; 404 while that is unset, 401 on a wrong
+  key, 429 past 20 requests a second from one address). It answers `{exists, self}` and
+  nothing else. `exists`: the code belongs to a confirmed signup on the list that `site`
+  names (the name, its `<name>.pit.world` relay, or a subdomain of the name). `self`:
+  `email`, normalized, is that signup's own. An unknown code, an unconfirmed signup and a
+  wrong site are the same answer. holi.days uses it to refuse made-up codes and
+  self-referral.
 - **Login** — "Log in with CoinPayPortal" (OAuth2 Auth Code + PKCE); email captured to a
   `users` table. Self-disables until the `COINPAY_*` + `SESSION_SECRET` env vars are set.
 - **www → apex** redirect handled in `middleware.ts` (308 to `https://moshcoding.com`).
