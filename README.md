@@ -89,6 +89,41 @@ moshcoding.com/?dn=yourdomain.com
   `email`, normalized, is that signup's own. An unknown code, an unconfirmed signup and a
   wrong site are the same answer. holi.days uses it to refuse made-up codes and
   self-referral.
+- **Community builds** (`lib/builds.ts`, `app/api/builds/*`): anyone may build the site
+  behind a waitlist name. They publish a static site on c0mpute under their own key,
+  and it becomes a candidate that confirmed waitlist members vote on. We store a row
+  and a link to `https://gateway.c0mpute.com/s/<site_id>/`: nothing a contributor
+  publishes is served from one of our origins.
+  - Sign-in: `/builds/auth?dn=&origin=` is a popup that posts a 7 day token
+    (`aud: "builds"`, CoinPay `sub`, one list) to its opener, only when the opener is
+    exactly `https://<dn>.pit.world` or `https://<dn>`. `BUILDS_ORIGINS` (comma
+    separated hosts) narrows that to an exact list and sets which origins get CORS;
+    unset, CORS goes to `<name>.pit.world` hosts. `gateway.c0mpute.com` is never
+    accepted (every hosted site shares that origin), and the comments popup no longer
+    accepts it either.
+  - `POST /api/builds {dn, title, summary?, author?}` (builds token) starts a build and
+    answers its claim, an HMAC over list, sub and build id. One live build per person
+    per list; a display name containing `@` is refused.
+  - `POST /api/builds/<id>/verify {site_id}` (builds token, the build's owner) reads
+    `.well-known/pit-build.txt` on that site (fixed host, 5 s, 4 KiB, no redirects),
+    requires the claim on a line of its own, and records the owner key, sequence and
+    size from the gateway's `GET /hosting/v1/sites`. Sites over 25 MiB are refused.
+    The build then waits for approval. Start and verify: about 10 an hour per sub.
+  - `GET /api/builds?dn=` is public: listed builds (and the winner) with title, author,
+    summary, preview URL, votes, `verifiedSeq`, and `changed` when the gateway now
+    shows another sequence or owner than the one reviewed. It answers even when the
+    gateway is down (`gateway: "unavailable"`).
+  - `POST` / `DELETE /api/builds/<id>/vote` needs `Authorization: Bearer <member
+    credential>`. The credential is `<referral code>.<HMAC>` (`memberCredential` in
+    `lib/waitlist-referrals.ts`, its own key). It is only handed out in the fragment of
+    the "back to the site" link on two pages reached from the confirmation email: the
+    "email confirmed" page and the signed status page. The server also requires the
+    signup to be confirmed. One vote per normalized email per list, changeable; at most
+    3 new votes per salted IP hash per list per day.
+  - `POST /api/builds/<id>/report {reason}`: anyone, 5 an hour per address.
+  - `GET` / `POST /api/builds/admin {id, action: approve|hide|winner}`: the moshcoding
+    session cookie of a CoinPay `sub` listed in `BUILDS_ADMIN_SUBS` (comma separated);
+    404 while that is unset.
 - **Login** — "Log in with CoinPayPortal" (OAuth2 Auth Code + PKCE); email captured to a
   `users` table. Self-disables until the `COINPAY_*` + `SESSION_SECRET` env vars are set.
 - **www → apex** redirect handled in `middleware.ts` (308 to `https://moshcoding.com`).

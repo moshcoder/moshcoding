@@ -112,7 +112,7 @@ export function leaderboardEntries(rows: LeaderRow[], limit = 10): LeaderEntry[]
 }
 
 /** The key behind status-link signatures and IP hashes, derived from SESSION_SECRET. */
-export function referralKey(purpose: "status" | "ip", secret = process.env.SESSION_SECRET || ""): Buffer {
+export function referralKey(purpose: "status" | "ip" | "member" | "voter", secret = process.env.SESSION_SECRET || ""): Buffer {
   return crypto.createHmac("sha256", secret || "moshcoding-dev-only").update(`waitlist-referrals-${purpose}-v1`).digest();
 }
 
@@ -125,6 +125,38 @@ export function verifyStatus(dn: string, code: string, sig: unknown, key: Buffer
   const want = Buffer.from(signStatus(dn, code, key));
   const got = Buffer.from(String(sig ?? ""));
   return got.length === want.length && crypto.timingSafeEqual(got, want);
+}
+
+/**
+ * The member credential: `<code>.<sig>`, proof that the bearer controls the
+ * email of the signup that owns `code` on list `dn`. It is only ever handed out
+ * behind an email link (the "email confirmed" page and the signed status page),
+ * in the URL fragment of the link back to the list's own site, so it never
+ * reaches a server log. Signed with its own key: a status signature is not a
+ * member credential and the other way round. It proves control of the email,
+ * not that the signup is confirmed: callers still check the row.
+ */
+export function memberCredential(dn: string, code: string, key: Buffer = referralKey("member")): string {
+  return `${code}.${crypto.createHmac("sha256", key).update(`${dn}|${code}`).digest("base64url").slice(0, 22)}`;
+}
+
+/** The referral code inside a valid member credential for `dn`, else null. */
+export function readMemberCredential(dn: string, raw: unknown, key: Buffer = referralKey("member")): string | null {
+  const m = /^([a-z0-9]{6,16})\.([A-Za-z0-9_-]{22})$/.exec(String(raw ?? ""));
+  if (!m) return null;
+  const want = Buffer.from(memberCredential(dn, m[1], key));
+  const got = Buffer.from(m[0]);
+  return got.length === want.length && crypto.timingSafeEqual(got, want) ? m[1] : null;
+}
+
+/** The link back to the list's site that carries the member credential in its fragment. */
+export function memberReturnUrl(siteHost: string, dn: string, code: string, key?: Buffer): string {
+  return `https://${siteHost}/#pf-member=${memberCredential(dn, code, key)}`;
+}
+
+/** One voter per person per list: a keyed hash of the normalized email, never the address. */
+export function voterId(dn: string, emailNorm: string, key: Buffer = referralKey("voter")): string {
+  return crypto.createHmac("sha256", key).update(`${dn}|${emailNorm}`).digest("base64url").slice(0, 32);
 }
 
 /** The salted hash we keep instead of an IP address. */
