@@ -157,6 +157,27 @@ export function siteHostFor(dn: string, site: unknown): string {
   return dn;
 }
 
+/**
+ * Whether `host` is a host the list `dn` is reached on: the inverse of
+ * siteHostFor. True for the name itself, its pit.world relay
+ * (comp.lang.pit.world for comp.lang) and a subdomain of the name. This is how
+ * the site half of a holi.days ref (`<code>.<site>`) names a list.
+ */
+export function hostNamesList(dn: string, host: unknown): boolean {
+  const h = String(host ?? "").trim().toLowerCase();
+  return Boolean(dn) && Boolean(h) && siteHostFor(dn, h) === h;
+}
+
+/** Constant-time check of an `Authorization: Bearer <secret>` header against the configured secret. */
+export function bearerMatches(header: unknown, secret: string): boolean {
+  const m = /^Bearer\s+(\S+)$/i.exec(String(header ?? ""));
+  if (!m || !secret) return false;
+  // Hash both sides so the comparison is the same length whatever was sent.
+  const a = crypto.createHash("sha256").update(m[1]).digest();
+  const b = crypto.createHash("sha256").update(secret).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
 /** https://<site>/?ref=<code> */
 export function referralLink(siteHost: string, code: string): string {
   return `https://${siteHost}/?ref=${encodeURIComponent(code)}`;
