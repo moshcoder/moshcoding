@@ -7,6 +7,7 @@ import LinkIcon, { kindFromUrl } from "./LinkIcon";
 import CrawlProofAd from "./CrawlProofAd";
 import CodeCopy from "./CodeCopy";
 import VideoPlayer from "./VideoPlayer";
+import { heroReady } from "@/lib/genart";
 import { blockAnchor, renderMarkdown } from "@/lib/markdown";
 
 /**
@@ -34,7 +35,8 @@ export default function Tenant({ cfg }: { cfg: TenantConfig }) {
       <Script id="moshpit-network-stats" data-site={MOSHPIT_STATS_SITE} src="https://crawlproof.com/stats.js" strategy="afterInteractive" />
       <div className="tenant-wrap">
         <a className="powered" href="https://moshcoding.com" target="_blank" rel="noopener noreferrer">⚡ powered by <b>#moshcoding</b></a>
-        {cfg.styles.length > 0 && (
+        {/* Drawing one takes minutes, so the page goes without it until it is there. */}
+        {cfg.styles.length > 0 && heroReady(cfg.brand, cfg.dn, cfg.styles) && (
           <img
             className="t-hero"
             src={`/api/og-image?dn=${encodeURIComponent(cfg.dn)}&style=${encodeURIComponent(cfg.styles.join(","))}`}

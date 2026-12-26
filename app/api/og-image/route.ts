@@ -1,13 +1,9 @@
 import { NextRequest } from "next/server";
 import { safeDomain, parseStyles, configFor } from "@/lib/config";
-import { imagesEnabled, imageKey, readCached, generateAndCache } from "@/lib/genart";
+import { imagesEnabled, imageKey, readCached, startImage } from "@/lib/genart";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60; // image generation can take a while
-
-// de-dupe concurrent first-loads for the same key within a process
-const inflight = new Map<string, Promise<Buffer | null>>();
 
 export async function GET(req: NextRequest) {
   const dn = safeDomain(req.nextUrl.searchParams.get("dn"));
@@ -27,13 +23,10 @@ export async function GET(req: NextRequest) {
   if (cached) return serve(cached);
   if (!imagesEnabled()) return new Response("image generation not configured", { status: 404 });
 
-  const brand = configFor(dn).brand;
-  let promise = inflight.get(key);
-  if (!promise) {
-    promise = generateAndCache(brand, dn, styles).finally(() => inflight.delete(key));
-    inflight.set(key, promise);
-  }
-  const buf = await promise;
-  if (!buf) return new Response("image generation failed", { status: 502 });
-  return serve(buf);
+  // Drawing takes minutes: the page goes without the image until it is cached.
+  startImage(configFor(dn).brand, dn, styles);
+  return new Response("image is being drawn, try again later", {
+    status: 404,
+    headers: { "cache-control": "no-store", "retry-after": "600" },
+  });
 }
