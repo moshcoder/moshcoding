@@ -38,7 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           type="module"
           data-webmcp=""
           src="https://cdn.jsdelivr.net/npm/@profullstack/webmcp@0/src/embed.js"
-          data-pages='{"pit":"/pit","videos":"/videos","badges":"/badges","dashboard":"/dashboard","sign_up":"/signup"}'
+          data-pages='{"pit":"/pit","pricing":"/pricing","videos":"/videos","badges":"/badges","dashboard":"/dashboard","sign_up":"/signup"}'
         />
       </head>
       <body>

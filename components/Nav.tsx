@@ -21,6 +21,7 @@ export default function Nav() {
       <nav className={open ? "open" : ""} onClick={() => setOpen(false)}>
         <a href="#chaos">The one-liner</a>
         <a href="#waitlist">Waitlist</a>
+        <a href="/pricing">Pricing</a>
         <a href="/badges">Badges</a>
         <a href="/videos">Videos</a>
         <a className="ghost" href="https://github.com/moshcoder/moshcoding" target="_blank" rel="noopener noreferrer">GitHub</a>

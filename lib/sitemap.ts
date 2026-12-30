@@ -4,7 +4,7 @@
 // host: a parked domain lists only its own home page, the app host lists its
 // public pages. Never a URL on another host.
 
-const APP_PATHS = ["/", "/pit", "/videos", "/badges", "/signup", "/login"];
+const APP_PATHS = ["/", "/pit", "/pricing", "/videos", "/badges", "/signup", "/login"];
 
 /** Parked domains that serve pages beyond their home page (moshscript.com/book). */
 const HOST_PATHS: Record<string, string[]> = {
