@@ -105,6 +105,7 @@ export default function Landing() {
           <ProfullstackFooter
             site="https://moshcoding.com/"
             links={[
+              { label: "Pricing", href: "/pricing" },
               { label: "Badges", href: "/badges" },
               { label: "Videos", href: "/videos" },
               { label: "GitHub", href: "https://github.com/moshcoder" },
